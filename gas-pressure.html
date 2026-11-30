@@ -740,6 +740,7 @@ html.nq-pres [data-nq-stage] .scene{max-height:none!important}   /* the scene's 
         </div>
         <p class="xr-h">Kinetic energy of each particle inside</p>
         <div class="xr-bar one"><span class="xr-t"><i class="xke" id="blBk"></i></span></div>
+        <p class="xr-sz" id="blSp">Same speed as the air outside</p>
         <p class="xr-h">Size of the balloon (space inside, compared with the start)</p>
         <div class="xr-bar one"><span class="xr-t"><i class="xsz" id="blBs"></i></span></div>
         <p class="xr-sz" id="blNs">100% of the start</p>
@@ -768,7 +769,7 @@ html.nq-pres [data-nq-stage] .scene{max-height:none!important}   /* the scene's 
     <div class="tpanel" id="tp-can" role="tabpanel" aria-labelledby="mt-can" hidden>
     <div class="sim">
       <div class="simbox">
-        <canvas id="cv-can" class="xcv" role="img" aria-label="An open can with a little water in it"></canvas>
+        <canvas id="cv-can" class="xcv" role="img" aria-label="A can with a little water in it and a small hole in the top"></canvas>
         <p class="pausenote" id="pn-can" role="status" hidden>Paused to save power. Real particles never stop moving. Press Play to keep watching.</p>
         <div class="simbar">
           <span class="note xnote" id="nt-can" aria-live="polite"></span>
@@ -802,7 +803,7 @@ html.nq-pres [data-nq-stage] .scene{max-height:none!important}   /* the scene's 
       </div>
       <p class="xsafe" id="cnSafe">⚠ <b>Teacher demo only.</b> Wear eye protection. Turn the hot can with tongs. Steam scalds.</p>
     </div>
-    <details class="about"><summary>About this model</summary><p class="limits">Push numbers: 100 is the push of the air outside. The can is drawn cut open so you can see inside. Real water molecules are far too small to see, and there are billions of billions of them. Some water vapour escapes from the top while the can is heated. Once crushed, the bent metal holds its new shape, so the pushes do not balance again as they do in the other models. The picture is flat and leaves out gravity for the gas.</p></details>
+    <details class="about"><summary>About this model</summary><p class="limits">Push numbers: 100 is the push of the air outside. The can is drawn cut open so you can see inside. Real water molecules are far too small to see, and there are billions of billions of them. Some water vapour escapes through the small hole while the can is heated. Once crushed, the bent metal holds its new shape, so the pushes do not balance again as they do in the other models. The picture is flat and leaves out gravity for the gas.</p></details>
     </div>
     </section>
 
@@ -2382,8 +2383,14 @@ function mkBalloon() {
         g.beginPath(); g.moveTo(x1, y1); g.quadraticCurveTo((x1 + x2) / 2 + Math.sin(th) * 5, (y1 + y2) / 2 - Math.cos(th) * 5, x2, y2); g.stroke(); } g.restore(); }
     // motion trails: how far each particle moves in a tenth of a second (shorter when slower)
     g.lineCap = "round"; g.lineWidth = Math.max(2, S.spr.pr * 0.7); g.strokeStyle = C.particle; g.globalAlpha = 0.28;
-    g.beginPath(); for (const L of [S.pout, S.pin]) for (const p of L) { if (p.d || (p.b && S.time - p.b < FADE)) continue; g.moveTo(X(p.x - p.vx * 0.1), Y(p.y - p.vy * 0.1)); g.lineTo(X(p.x), Y(p.y)); }
-    g.stroke(); g.globalAlpha = 1; g.lineCap = "butt";
+    g.beginPath(); for (const p of S.pout) { if (p.d || (p.b && S.time - p.b < FADE)) continue; g.moveTo(X(p.x - p.vx * 0.1), Y(p.y - p.vy * 0.1)); g.lineTo(X(p.x), Y(p.y)); }
+    g.stroke();
+    // inside trails take a colour from the temperature (blue when cold, orange when warm), same length scale as outside
+    { const w = clamp((T + 40) / 80, 0, 1), c1 = [47, 111, 208], c2 = [224, 86, 29], rgb = c1.map((v, i) => Math.round(v + (c2[i] - v) * w));
+      g.strokeStyle = "rgb(" + rgb.join(",") + ")"; g.globalAlpha = 0.6; g.lineWidth = Math.max(2.4, S.spr.pr * 0.9);
+      g.beginPath(); for (const p of S.pin) { if (p.d || (p.b && S.time - p.b < FADE)) continue; g.moveTo(X(p.x - p.vx * 0.1), Y(p.y - p.vy * 0.1)); g.lineTo(X(p.x), Y(p.y)); }
+      g.stroke(); }
+    g.globalAlpha = 1; g.lineCap = "butt";
     stamp(g, S, S.pout, X, Y); stamp(g, S, S.pin, X, Y);
     flashes(g, S, S.hits, X, Y);
     const d = ratio() - 1;
@@ -2396,13 +2403,14 @@ function mkBalloon() {
     }
   };
   S.STS = ["Balanced: the balloon stays this size.", "Less push inside: the balloon is squashed smaller.", "More push inside: the balloon gets bigger."];
-  const el = { bs: $("blBs"), ns: $("blNs"), T: $("blT"), where: $("blWhere"), liq: $("blLiq"), bk: $("blBk"), bi: $("blBi"), bo: $("blBo"), ni: $("blNi"), no: $("blNo"), st: $("blSt"), out: $("blOut"), R: $("blR"), cool: $("blCool"), warm: $("blWarm") };
+  const el = { sp: $("blSp"), bs: $("blBs"), ns: $("blNs"), T: $("blT"), where: $("blWhere"), liq: $("blLiq"), bk: $("blBk"), bi: $("blBi"), bo: $("blBo"), ni: $("blNi"), no: $("blNo"), st: $("blSt"), out: $("blOut"), R: $("blR"), cool: $("blCool"), warm: $("blWarm") };
   S.readout = function () {
     const r = ratio(), pi = 100 * r;
     setIf(el.T, "textContent", fmtC(T)); setIf(el.out, "textContent", fmtC(T));
     setIf(el.where, "textContent", T <= -15 ? "As cold as a freezer" : T <= 8 ? "Cold, like a fridge" : T < 30 ? "Room temperature" : "Warm, like a sunny car");
     styleIf(el.liq, "transform", "scaleY(" + clamp((T - TMIN + 6) / (TMAX - TMIN + 10), 0.05, 1).toFixed(3) + ")");
     styleIf(el.bk, "transform", "scaleX(" + clamp((T + FACTS.kelvin) / (TMAX + FACTS.kelvin + 20), 0, 1).toFixed(3) + ")");
+    { const v = Math.sqrt((T + FACTS.kelvin) / K20) * 100, d = Math.round(v); setIf(el.sp, "textContent", d === 100 ? "Same speed as the air outside" : "Average speed: " + d + "% of the air outside (" + (d < 100 ? "slower" : "faster") + ")"); }
     styleIf(el.bs, "transform", "scaleX(" + clamp(k * 100 / 130, 0, 1).toFixed(3) + ")"); setIf(el.ns, "textContent", n69(k * 100) + "% of the start" + (k < 0.97 ? ": shrunk" : k > 1.03 ? ": bigger" : ""));
     styleIf(el.bi, "transform", "scaleX(" + clamp(pi / 130, 0, 1).toFixed(3) + ")"); styleIf(el.bo, "transform", "scaleX(" + (100 / 130).toFixed(3) + ")");
     setIf(el.ni, "textContent", n69(pi)); setIf(el.no, "textContent", "100");
@@ -2422,7 +2430,8 @@ function mkBalloon() {
    3. COLLAPSING CAN (steps: start, heat, turn over, cool, crush)
    ===================================================================== */
 function mkCan() {
-  const S = shell("can", 0.56), HW = 0.1, HH = 0.15, WT = 0.009, BENCH = 0.53, WATER = 0.34;
+  const S = shell("can", 0.56), HW = 0.1, HH = 0.15, WT = 0.009, HOLE = 0.04,   // HOLE: half-width of the small hole in the top of the can
+    BENCH = 0.53, WATER = 0.34;
   const TROUGH = { x0: 0.55, x1: 0.97, rim: 0.29, y1: BENCH }, BURN = { x0: 0.215, x1: 0.285, y0: 0.43, y1: BENCH }, GAUZE = 0.36;
   const UP = { x: 0.25, y: GAUZE - HH }, DOWN = { x: 0.76, y: WATER + 0.04 - HH }, CTRL = { x: 0.5, y: 0.02 };
   const DENS0 = 220, AIN0 = (2 * (HW - WT)) * (2 * HH - WT - 0.03), NAMES = ["Start", "Heat", "Turn over", "Cool", "Crush"];
@@ -2434,12 +2443,12 @@ function mkCan() {
   S.ihits = [];
   S.TRY = ["Press Next step to heat the can. Where does the air inside go?", "Turn the can over. Watch the water molecules condense.",
     "Count the gas particles left inside after it cools.", "Before the last step, predict what the air outside will do to the can."];
-  S.CAPS = ["An open can with a little water in it. Air particles are inside and outside. The collisions on each side of the can wall balance.",
-    "Heating: the water boils. Water molecules leave as water vapour (steam). They fill the can and push most of the air out of the top.",
-    "Quickly turn the can upside down into cold water. The water seals the opening, so air cannot get back in.",
+  S.CAPS = ["A can with a little water in it and a small hole in the top. Air particles are inside and outside. The collisions on each side of the can wall balance.",
+    "Heating: the water boils. Water molecules leave as water vapour (steam). They fill the can and push most of the air out through the small hole.",
+    "Quickly turn the can upside down into cold water. The water seals the small hole, so air cannot get back in.",
     "The cold water cools the water vapour. It condenses into a few drops of liquid water. Very few gas particles are left inside.",
     "Far fewer collisions inside than outside, so the air outside crushes the can. Air does not suck: it pushes. The bent metal keeps its new shape."];
-  // can-local frame: x across, y along the can, y = -HH is the open end, +HH the closed end. World = centre + rotate(th)
+  // can-local frame: x across, y along the can, y = -HH is the end with the small hole, +HH the closed end. World = centre + rotate(th)
   const toW = (lx, ly) => { const c = Math.cos(th), s = Math.sin(th); return [cxy.x + lx * c - ly * s, cxy.y + lx * s + ly * c]; };
   const toL = (x, y) => { const c = Math.cos(th), s = Math.sin(th), dx = x - cxy.x, dy = y - cxy.y; return [dx * c + dy * s, -dx * s + dy * c]; };
   const vToW = (vx, vy) => { const c = Math.cos(th), s = Math.sin(th); return [vx * c - vy * s, vx * s + vy * c]; };
@@ -2460,7 +2469,7 @@ function mkCan() {
   const free = () => { for (let i = 0; i < 300; i++) { const x = XR + Math.random() * (1 - 2 * XR), y = XR + Math.random() * (BENCH - 2 * XR); if (!blocked(x, y, XR * 1.5)) return part(x, y, XV); } return part(0.05, 0.05, XV); };
   function fillIn(nAir, nWat, T) {
     S.pin = []; const I = inner(), v = XV * Math.sqrt((T + FACTS.kelvin) / K20);
-    const y0 = step >= 2 ? -HH + wm : -HH + 0.01, y1 = step >= 2 ? I.top : HH - WT - wl;
+    const y0 = step >= 2 ? -HH + wm : -HH + WT + 0.012, y1 = step >= 2 ? I.top : HH - WT - wl;
     for (let i = 0; i < nAir + nWat; i++) {
       let x, y, tries = 0;
       do { x = (Math.random() * 2 - 1) * (I.x - XR); y = y0 + XR + Math.random() * (y1 - y0 - 2 * XR); } while (tries++ < 60 && S.pin.some(p => (p.x - x) ** 2 + (p.y - y) ** 2 < (2.3 * XR) ** 2));
@@ -2494,9 +2503,9 @@ function mkCan() {
     const I = inner(), cut = crush * DENT * 0.6;
     const lh = (x, y, nx, ny, vn) => { if (onHit) { const [wx, wy] = toW(x, y), [nwx, nwy] = vToW(nx, ny); onHit(wx, wy, nwx, nwy, vn, 1); } };
     if (step >= 2) rectOut(q, -HW + cut, -HH, HW - cut, HH - crush * 0.026, XR, lh);
-    else {   // open can: walls and closed end only, the cavity is open at the top
-      if (Math.abs(q.x) < I.x - XR && q.y > -HH && q.y < HH - WT - XR) { if (step === 1 || p.d) { q.y = -HH - XR; if (q.vy > 0) q.vy = -q.vy; } else { toInside(p, q); return; } }
-      else { rectOut(q, -HW, -HH, -HW + WT, HH, XR, lh); rectOut(q, HW - WT, -HH, HW, HH, XR, lh); rectOut(q, -HW, HH - WT, HW, HH, XR, lh); }
+    else {   // can with a small hole in the top: the walls, the closed end and the top with its hole
+      if (Math.abs(q.x) < HOLE - XR && q.y > -HH && q.y < HH - WT - XR) { if (step === 1 || p.d) { q.y = -HH - XR; if (q.vy > 0) q.vy = -q.vy; } else { toInside(p, q); return; } }
+      else { rectOut(q, -HW, -HH, -HW + WT, HH, XR, lh); rectOut(q, HW - WT, -HH, HW, HH, XR, lh); rectOut(q, -HW, HH - WT, HW, HH, XR, lh); rectOut(q, -HW, -HH, -HOLE, -HH + WT, XR, lh); rectOut(q, HOLE, -HH, HW, -HH + WT, XR, lh); }
     }
     const [wx, wy] = toW(q.x, q.y), [vx, vy] = vToW(q.vx, q.vy); p.x = wx; p.y = wy; p.vx = vx; p.vy = vy;
   }
@@ -2508,7 +2517,7 @@ function mkCan() {
   S.phys = function (dt) {
     move(S.pin, dt); move(S.pout, dt);
     const I = inner();
-    if (step === 1 && !done && t > 0.6) for (const p of S.pin) p.vy -= 0.16 * dt;   // the steam flows up and out, carrying the air
+    if (step === 1 && !done && t > 0.6) for (const p of S.pin) p.vy -= 0.2 * dt;   // the steam flows up and out, carrying the air
     const cool = step === 3 && !done && t > 0.4;
     for (const p of S.pin) {
       if (p.d) continue;
@@ -2522,9 +2531,11 @@ function mkCan() {
       } else {
         const fl = HH - WT - wl;
         if (p.y > fl - XR) { p.y = fl - XR; if (p.vy > 0) p.vy = -p.vy; }
+        if (Math.abs(p.x) >= HOLE - XR && p.y < -HH + WT + XR) { p.y = -HH + WT + XR; if (p.vy < 0) { p.vy = -p.vy; hitIn(p.x, -HH + WT, 0, -1, p.vy); } }   // the underside of the top
+        else if (step === 1 && !done && t > 0.6 && p.y < -HH + 0.2) p.vx -= p.x * 30 * dt;   // the steam funnels to the hole
         if (p.y < -HH - XR && step === 1 && (done || (p.w ? gasIn() <= steamN : S.time < (S.exT || 0)))) { p.y = -HH - XR; if (p.vy < 0) p.vy = -p.vy; }   // heating: the air is pushed out a bit at a time; the can stays full of steam
         else if (p.y < -HH - XR) {   // out of the open top
-          if (step === 1 && !p.w) S.exT = S.time + 0.35;
+          if (step === 1 && !p.w) S.exT = S.time + 0.12;
           const [wx, wy] = toW(p.x, p.y), [vx, vy] = vToW(p.vx, p.vy); p.d = -1;
           S.pout.push({ x: wx, y: wy, vx, vy, b: 0, d: p.w ? S.time + 1.1 : 0, w: p.w, o: p.o });
         }
@@ -2616,7 +2627,10 @@ function mkCan() {
     g.restore();
     canPath(g, s, P); g.strokeStyle = C.metal; g.lineWidth = WT * s * 1.7 + 1; g.stroke();
     canPath(g, s, P); g.strokeStyle = C.ink; g.lineWidth = 1.5; g.stroke();
-    g.beginPath(); g.moveTo((-HW - 0.006) * s, -HH * s); g.lineTo((-HW + WT) * s, -HH * s); g.moveTo((HW + 0.006) * s, -HH * s); g.lineTo((HW - WT) * s, -HH * s); g.lineWidth = 3; g.stroke();   // rim
+    for (const [a, b] of [[-HW - 0.004, -HOLE], [HOLE, HW + 0.004]]) {   // the top of the can, with its small hole in the middle
+      g.beginPath(); g.moveTo(a * s, (-HH + WT * 0.5) * s); g.lineTo(b * s, (-HH + WT * 0.5) * s); g.strokeStyle = C.metal; g.lineWidth = WT * s * 1.7 + 1; g.stroke();
+      g.strokeStyle = C.ink; g.lineWidth = 1.5; g.beginPath(); g.moveTo(a * s, (-HH + WT * 0.5 - WT * 0.85) * s); g.lineTo(b * s, (-HH + WT * 0.5 - WT * 0.85) * s); g.moveTo(a * s, (-HH + WT * 1.35) * s); g.lineTo(b * s, (-HH + WT * 1.35) * s); g.stroke();
+    }
     if (crush > 0.05) {   // creases: a short dark fold across the metal at each corner of the dents
       g.globalAlpha = crush; g.strokeStyle = C.ink; g.lineWidth = 2;
       g.beginPath();
@@ -2640,7 +2654,7 @@ function mkCan() {
     }
     stamp(g, S, S.pout, X, Y);
     flashes(g, S, S.hits, X, Y);
-    if (step < 2) label(g, S, "can (cut open)", X(cxy.x), Y(cxy.y - HH) - 8, "center", C.ink);
+    if (step < 2) label(g, S, "can (cut open)", X(cxy.x), Y(cxy.y - HH) - 17, "center", C.ink);
     else if (done || step > 2) label(g, S, "can (cut open)", X(cxy.x - HW - 0.02), Y(cxy.y - HH + 0.035), "right", C.ink);
     if (step === 1 && t > 0.5) label(g, S, "water vapour", X(cxy.x + HW + 0.015), Y(cxy.y - HH + 0.03), "left", C.ink);
     const d = pushIn() / 100 - 1;
@@ -2650,7 +2664,7 @@ function mkCan() {
         arrow(g, X(x) - dx * (L + 6), Y(y) - dy * (L + 6), dx, dy, L, col);
     }
   };
-  S.STS = ["Open can: the gas inside and the air outside push the same.", "Sealed by the water. The pushes still balance.", "Much less push inside than outside.", "Crushed by the air outside."];
+  S.STS = ["Can with a small hole: the gas inside and the air outside push the same.", "Sealed by the water. The pushes still balance.", "Much less push inside than outside.", "Crushed by the air outside."];
   const el = { n: $("cnN"), bi: $("cnBi"), bo: $("cnBo"), ni: $("cnNi"), no: $("cnNo"), st: $("cnSt"), stepT: $("cnStepT"), steps: $("cnSteps"), back: $("cnBack"), next: $("cnNext") };
   S.readout = function () {
     const pi = pushIn();
